@@ -1,10 +1,7 @@
-﻿import pytest
-from sqlalchemy import select
+﻿import uuid
+import pytest
 
-from app.core.database import SessionLocal
 from app.models.user import User
-from app.models.course import Course
-from app.core.security import hash_password
 from app.services.course_service import (
     create_course,
     get_courses,
@@ -12,57 +9,56 @@ from app.services.course_service import (
     update_course,
     delete_course
 )
+from app.core.security import hash_password
 
 
 @pytest.fixture
-def db():
-    session = SessionLocal()
+def course_context(db):
+    session = db
+
     user = User(
         full_name="Course Test User",
-        email="course.test@example.com",
+        email=f"course-{uuid.uuid4().hex}@example.com",
         password_hash=hash_password("TestPassword123!")
     )
+
     session.add(user)
     session.commit()
     session.refresh(user)
 
     yield session, user.id
 
-    session.query(Course).filter(
-        Course.user_id == user.id
-    ).delete()
-    session.delete(user)
-    session.commit()
-    session.close()
 
-
-def test_create_course(db):
-    session, user_id = db
+def test_create_course(course_context):
+    session, user_id = course_context
     course = create_course(
         session, user_id, "CSC301", "Database Systems", 3, "Semester 5"
     )
     assert course.course_code == "CSC301"
 
 
-def test_get_courses(db):
-    session, user_id = db
-    create_course(session, user_id, "CSC302", "Operating Systems", 3, "Semester 5")
+def test_get_courses(course_context):
+    session, user_id = course_context
+    create_course(
+        session, user_id, "CSC302", "Operating Systems", 3, "Semester 5"
+    )
     assert len(get_courses(session, user_id)) == 1
 
 
-def test_update_course(db):
-    session, user_id = db
+def test_update_course(course_context):
+    session, user_id = course_context
     course = create_course(
         session, user_id, "CSC303", "Software Engineering", 3, "Semester 5"
     )
     updated = update_course(
-        session, user_id, course.id, course_name="Advanced Software Engineering"
+        session, user_id, course.id,
+        course_name="Advanced Software Engineering"
     )
     assert updated.course_name == "Advanced Software Engineering"
 
 
-def test_delete_course(db):
-    session, user_id = db
+def test_delete_course(course_context):
+    session, user_id = course_context
     course = create_course(
         session, user_id, "CSC304", "Computer Networks", 3, "Semester 5"
     )
@@ -70,23 +66,33 @@ def test_delete_course(db):
     assert get_course(session, user_id, course.id) is None
 
 
-def test_user_cannot_access_another_users_course(db):
-    session, user_id = db
+def test_user_cannot_access_another_users_course(course_context):
+    session, user_id = course_context
     course = create_course(
         session, user_id, "CSC305", "Compiler Construction", 3, "Semester 5"
     )
     assert get_course(session, user_id + 99999, course.id) is None
 
 
-def test_duplicate_course_code(db):
-    session, user_id = db
-    create_course(session, user_id, "CSC306", "Artificial Intelligence", 3, "Semester 5")
+def test_duplicate_course_code(course_context):
+    session, user_id = course_context
+    create_course(
+        session, user_id, "CSC306",
+        "Artificial Intelligence", 3, "Semester 5"
+    )
 
     with pytest.raises(ValueError):
-        create_course(session, user_id, "CSC306", "Machine Learning", 3, "Semester 5")
+        create_course(
+            session, user_id, "CSC306",
+            "Machine Learning", 3, "Semester 5"
+        )
 
 
-def test_invalid_credit_hours(db):
-    session, user_id = db
+def test_invalid_credit_hours(course_context):
+    session, user_id = course_context
+
     with pytest.raises(ValueError):
-        create_course(session, user_id, "CSC307", "Networks", 10, "Semester 5")
+        create_course(
+            session, user_id, "CSC307",
+            "Networks", 10, "Semester 5"
+        )
