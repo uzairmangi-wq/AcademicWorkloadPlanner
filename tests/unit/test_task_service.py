@@ -3,7 +3,6 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app.core.database import SessionLocal
 from app.models.user import User
 from app.models.course import Course
 from app.models.task import Task
@@ -19,14 +18,15 @@ from app.services.task_service import (
 
 
 @pytest.fixture
-def db():
-    session = SessionLocal()
+def task_context(db):
+    session = db
 
     user = User(
         full_name="Task Test User",
         email=f"task-{uuid.uuid4().hex}@example.com",
         password_hash=hash_password("TestPassword123!")
     )
+
     session.add(user)
     session.commit()
     session.refresh(user)
@@ -38,24 +38,16 @@ def db():
         credit_hours=3,
         semester="Semester 5"
     )
+
     session.add(course)
     session.commit()
     session.refresh(course)
 
     yield session, user.id, course.id
 
-    session.query(Task).filter(
-        Task.user_id == user.id
-    ).delete()
 
-    session.delete(course)
-    session.delete(user)
-    session.commit()
-    session.close()
-
-
-def test_create_task(db):
-    session, user_id, course_id = db
+def test_create_task(task_context):
+    session, user_id, course_id = task_context
 
     task = create_task(
         session, user_id, course_id,
@@ -68,8 +60,8 @@ def test_create_task(db):
     assert task.status == "Pending"
 
 
-def test_get_tasks(db):
-    session, user_id, course_id = db
+def test_get_tasks(task_context):
+    session, user_id, course_id = task_context
 
     create_task(
         session, user_id, course_id,
@@ -81,8 +73,8 @@ def test_get_tasks(db):
     assert len(get_tasks(session, user_id)) == 1
 
 
-def test_update_task(db):
-    session, user_id, course_id = db
+def test_update_task(task_context):
+    session, user_id, course_id = task_context
 
     task = create_task(
         session, user_id, course_id,
@@ -101,8 +93,8 @@ def test_update_task(db):
     assert updated.priority == "High"
 
 
-def test_delete_task(db):
-    session, user_id, course_id = db
+def test_delete_task(task_context):
+    session, user_id, course_id = task_context
 
     task = create_task(
         session, user_id, course_id,
@@ -115,8 +107,8 @@ def test_delete_task(db):
     assert get_task(session, user_id, task.id) is None
 
 
-def test_user_cannot_access_another_users_task(db):
-    session, user_id, course_id = db
+def test_user_cannot_access_another_users_task(task_context):
+    session, user_id, course_id = task_context
 
     task = create_task(
         session, user_id, course_id,
@@ -128,8 +120,8 @@ def test_user_cannot_access_another_users_task(db):
     assert get_task(session, user_id + 99999, task.id) is None
 
 
-def test_user_cannot_use_another_users_course(db):
-    session, user_id, course_id = db
+def test_user_cannot_use_another_users_course(task_context):
+    session, user_id, course_id = task_context
 
     with pytest.raises(ValueError):
         create_task(
@@ -140,8 +132,8 @@ def test_user_cannot_use_another_users_course(db):
         )
 
 
-def test_invalid_estimated_hours(db):
-    session, user_id, course_id = db
+def test_invalid_estimated_hours(task_context):
+    session, user_id, course_id = task_context
 
     with pytest.raises(ValueError):
         create_task(
