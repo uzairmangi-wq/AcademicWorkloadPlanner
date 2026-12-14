@@ -2,14 +2,10 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from sqlalchemy import select
 
-from app.core.database import SessionLocal
 from app.core.security import hash_password
 from app.models.user import User
 from app.models.course import Course
-from app.models.task import Task
-from app.models.task_dependency import TaskDependency
 from app.services.task_service import create_task, update_task
 from app.services.dependency_service import (
     add_dependency,
@@ -20,10 +16,11 @@ from app.services.dependency_service import (
 
 
 @pytest.fixture
-def db():
-    session = SessionLocal()
+def dependency_context(db):
+    session = db
 
     suffix = uuid.uuid4().hex
+
     user = User(
         full_name="Dependency Test User",
         email=f"dependency_{suffix}@example.com",
@@ -46,28 +43,6 @@ def db():
 
     yield session, user.id, course.id
 
-    task_ids = session.scalars(
-        select(Task.id).where(Task.user_id == user.id)
-    ).all()
-
-    if task_ids:
-        session.query(TaskDependency).filter(
-            (TaskDependency.task_id.in_(task_ids)) |
-            (TaskDependency.depends_on_task_id.in_(task_ids))
-        ).delete(synchronize_session=False)
-
-        session.query(Task).filter(
-            Task.id.in_(task_ids)
-        ).delete(synchronize_session=False)
-
-    session.query(Course).filter(
-        Course.user_id == user.id
-    ).delete(synchronize_session=False)
-
-    session.delete(user)
-    session.commit()
-    session.close()
-
 
 def make_task(session, user_id, course_id, title):
     return create_task(
@@ -81,8 +56,8 @@ def make_task(session, user_id, course_id, title):
     )
 
 
-def test_add_and_get_dependency(db):
-    session, user_id, course_id = db
+def test_add_and_get_dependency(dependency_context):
+    session, user_id, course_id = dependency_context
     task = make_task(session, user_id, course_id, "Main Task")
     prerequisite = make_task(session, user_id, course_id, "Prerequisite")
 
@@ -98,8 +73,8 @@ def test_add_and_get_dependency(db):
     assert dependencies[0].id == prerequisite.id
 
 
-def test_duplicate_dependency_rejected(db):
-    session, user_id, course_id = db
+def test_duplicate_dependency_rejected(dependency_context):
+    session, user_id, course_id = dependency_context
     task = make_task(session, user_id, course_id, "Main Task")
     prerequisite = make_task(session, user_id, course_id, "Prerequisite")
 
@@ -109,16 +84,16 @@ def test_duplicate_dependency_rejected(db):
         add_dependency(session, user_id, task.id, prerequisite.id)
 
 
-def test_self_dependency_rejected(db):
-    session, user_id, course_id = db
+def test_self_dependency_rejected(dependency_context):
+    session, user_id, course_id = dependency_context
     task = make_task(session, user_id, course_id, "Same Task")
 
     with pytest.raises(ValueError):
         add_dependency(session, user_id, task.id, task.id)
 
 
-def test_circular_dependency_rejected(db):
-    session, user_id, course_id = db
+def test_circular_dependency_rejected(dependency_context):
+    session, user_id, course_id = dependency_context
     task_a = make_task(session, user_id, course_id, "Task A")
     task_b = make_task(session, user_id, course_id, "Task B")
     task_c = make_task(session, user_id, course_id, "Task C")
@@ -130,8 +105,8 @@ def test_circular_dependency_rejected(db):
         add_dependency(session, user_id, task_c.id, task_a.id)
 
 
-def test_cross_user_dependency_rejected(db):
-    session, user_id, course_id = db
+def test_cross_user_dependency_rejected(dependency_context):
+    session, user_id, course_id = dependency_context
     task = make_task(session, user_id, course_id, "User One Task")
 
     suffix = uuid.uuid4().hex
@@ -162,18 +137,9 @@ def test_cross_user_dependency_rejected(db):
     with pytest.raises(ValueError):
         add_dependency(session, user_id, task.id, other_task.id)
 
-    session.query(TaskDependency).filter(
-        (TaskDependency.task_id == other_task.id) |
-        (TaskDependency.depends_on_task_id == other_task.id)
-    ).delete(synchronize_session=False)
-    session.delete(other_task)
-    session.delete(other_course)
-    session.delete(other_user)
-    session.commit()
 
-
-def test_blocked_task_until_prerequisite_completed(db):
-    session, user_id, course_id = db
+def test_blocked_task_until_prerequisite_completed(dependency_context):
+    session, user_id, course_id = dependency_context
     task = make_task(session, user_id, course_id, "Final Assignment")
     prerequisite = make_task(session, user_id, course_id, "Research")
 
@@ -190,8 +156,8 @@ def test_blocked_task_until_prerequisite_completed(db):
     assert task.id not in [item.id for item in blocked]
 
 
-def test_remove_dependency(db):
-    session, user_id, course_id = db
+def test_remove_dependency(dependency_context):
+    session, user_id, course_id = dependency_context
     task = make_task(session, user_id, course_id, "Main Task")
     prerequisite = make_task(session, user_id, course_id, "Prerequisite")
 
@@ -208,15 +174,15 @@ def test_remove_dependency(db):
     assert get_dependencies(session, user_id, task.id) == []
 
 
-def test_nonexistent_task_rejected(db):
-    session, user_id, course_id = db
+def test_nonexistent_task_rejected(dependency_context):
+    session, user_id, course_id = dependency_context
 
     with pytest.raises(ValueError):
         add_dependency(session, user_id, 999999, 999998)
 
 
-def test_get_dependencies_rejects_another_users_task(db):
-    session, user_id, course_id = db
+def test_get_dependencies_rejects_another_users_task(dependency_context):
+    session, user_id, course_id = dependency_context
 
     with pytest.raises(ValueError):
         get_dependencies(session, user_id + 99999, 999999)
