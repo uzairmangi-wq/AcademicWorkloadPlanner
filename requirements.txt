@@ -1,0 +1,7 @@
+﻿streamlit
+sqlalchemy
+PyJWT
+bcrypt
+python-dotenv
+pytest
+plotly
