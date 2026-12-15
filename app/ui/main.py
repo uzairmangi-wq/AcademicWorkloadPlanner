@@ -1,4 +1,4 @@
-﻿import streamlit as st
+import streamlit as st
 import plotly.express as px
 import plotly.graph_objects as go
 from datetime import datetime, date, time
@@ -38,12 +38,243 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-.block-container { padding-top: 2rem; }
+:root {
+    --awp-primary: #2563EB;
+    --awp-primary-hover: #1D4ED8;
+    --awp-ink: #172554;
+    --awp-body: #334155;
+    --awp-muted: #64748B;
+    --awp-bg: #F6F8FC;
+    --awp-surface: #FFFFFF;
+    --awp-border: #E2E8F0;
+    --awp-soft-blue: #EFF6FF;
+}
+
+/* Global canvas and typography */
+html, body, [class*="css"], .stApp {
+    font-family: "Inter", "Segoe UI", Arial, sans-serif !important;
+}
+.stApp {
+    background: var(--awp-bg) !important;
+    color: var(--awp-ink) !important;
+}
+.block-container {
+    max-width: 1360px;
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+}
+h1, h2, h3, h4, h5, h6,
+[data-testid="stMarkdownContainer"] h1,
+[data-testid="stMarkdownContainer"] h2,
+[data-testid="stMarkdownContainer"] h3 {
+    color: var(--awp-ink) !important;
+    letter-spacing: -0.025em !important;
+    line-height: 1.25 !important;
+}
+h1 { font-size: 2.15rem !important; font-weight: 750 !important; }
+h2 { font-size: 1.65rem !important; font-weight: 720 !important; }
+h3 { font-size: 1.25rem !important; font-weight: 700 !important; }
+h4 { font-size: 1.05rem !important; font-weight: 700 !important; }
+
+p, li, label, span, [data-testid="stCaptionContainer"] {
+    color: var(--awp-body);
+}
+[data-testid="stCaptionContainer"] p,
+small {
+    color: var(--awp-muted) !important;
+}
+[data-testid="stMarkdownContainer"] p {
+    line-height: 1.65;
+}
+
+/* Main sidebar */
+section[data-testid="stSidebar"] {
+    background: #FFFFFF !important;
+    border-right: 1px solid var(--awp-border);
+}
+section[data-testid="stSidebar"] > div {
+    padding-top: 1.25rem;
+}
+section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {
+    color: var(--awp-body) !important;
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] > div {
+    gap: 0.35rem;
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] label {
+    border-radius: 10px;
+    padding: 0.48rem 0.6rem;
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] label:hover {
+    background: var(--awp-soft-blue);
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] label p {
+    color: #334155 !important;
+    font-weight: 600 !important;
+}
+
+/* Metric surfaces */
 [data-testid="stMetric"] {
-    background: #f4f6fa;
-    padding: 18px;
+    background: #FFFFFF;
+    border: 1px solid var(--awp-border);
+    border-radius: 16px;
+    padding: 1rem 1.15rem;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.035);
+    transition: transform 160ms ease, box-shadow 160ms ease;
+}
+[data-testid="stMetric"]:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px rgba(37, 99, 235, 0.08);
+}
+[data-testid="stMetricLabel"],
+[data-testid="stMetricLabel"] p {
+    color: var(--awp-muted) !important;
+    font-size: 0.88rem !important;
+    font-weight: 600 !important;
+}
+[data-testid="stMetricValue"],
+[data-testid="stMetricValue"] div {
+    color: var(--awp-ink) !important;
+    font-weight: 750 !important;
+}
+
+/* Buttons: explicitly target Streamlit's primary button element */
+.stButton button,
+.stFormSubmitButton button,
+[data-testid="stBaseButton-secondary"],
+[data-testid="stBaseButton-primary"] {
+    min-height: 2.65rem;
+    border-radius: 10px !important;
+    font-weight: 650 !important;
+    transition: background 150ms ease, border-color 150ms ease,
+                box-shadow 150ms ease, transform 150ms ease;
+}
+.stButton button[kind="primary"],
+.stFormSubmitButton button[kind="primary"],
+[data-testid="stBaseButton-primary"] {
+    background: var(--awp-primary) !important;
+    border: 1px solid var(--awp-primary) !important;
+    color: #FFFFFF !important;
+}
+.stButton button[kind="primary"] *,
+.stFormSubmitButton button[kind="primary"] *,
+[data-testid="stBaseButton-primary"] *,
+[data-testid="stBaseButton-primary"] p {
+    color: #FFFFFF !important;
+    fill: #FFFFFF !important;
+}
+.stButton button[kind="primary"]:hover,
+.stFormSubmitButton button[kind="primary"]:hover,
+[data-testid="stBaseButton-primary"]:hover {
+    background: var(--awp-primary-hover) !important;
+    border-color: var(--awp-primary-hover) !important;
+    box-shadow: 0 5px 14px rgba(37, 99, 235, 0.18);
+    transform: translateY(-1px);
+}
+.stButton button[kind="secondary"],
+.stFormSubmitButton button[kind="secondary"],
+[data-testid="stBaseButton-secondary"] {
+    background: #FFFFFF !important;
+    color: var(--awp-ink) !important;
+    border: 1px solid #CBD5E1 !important;
+}
+.stButton button[kind="secondary"] *,
+[data-testid="stBaseButton-secondary"] * {
+    color: var(--awp-ink) !important;
+}
+
+/* Inputs, selects, date/time and text areas */
+.stTextInput input, .stTextArea textarea, .stNumberInput input,
+.stDateInput input, .stTimeInput input,
+[data-baseweb="select"] > div,
+[data-baseweb="input"] > div {
+    background: #FFFFFF !important;
+    color: var(--awp-ink) !important;
+    border-color: #CBD5E1 !important;
+    border-radius: 10px !important;
+}
+.stTextInput input::placeholder,
+.stTextArea textarea::placeholder {
+    color: #94A3B8 !important;
+    opacity: 1;
+}
+.stTextInput input:focus, .stTextArea textarea:focus,
+.stNumberInput input:focus, .stDateInput input:focus {
+    border-color: var(--awp-primary) !important;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.13) !important;
+}
+[data-testid="stWidgetLabel"] p,
+[data-testid="stWidgetLabel"] label,
+.stSelectbox label, .stTextInput label, .stTextArea label,
+.stNumberInput label, .stDateInput label, .stTimeInput label {
+    color: #334155 !important;
+    font-weight: 600 !important;
+}
+
+/* Slider: replace default red accent with the application blue */
+[data-testid="stSlider"] [data-baseweb="slider"] div[role="slider"] {
+    background: var(--awp-primary) !important;
+    border-color: var(--awp-primary) !important;
+    box-shadow: none !important;
+}
+[data-testid="stSlider"] [data-baseweb="slider"] > div > div {
+    background: var(--awp-primary) !important;
+}
+[data-testid="stSlider"] [data-testid="stTickBar"] {
+    color: var(--awp-muted) !important;
+}
+
+/* Tabs, expanders, alerts and bordered containers */
+.stTabs [data-baseweb="tab-list"] {
+    gap: 0.4rem;
+    border-bottom: 1px solid var(--awp-border);
+}
+.stTabs [data-baseweb="tab"] {
+    color: #475569 !important;
+    font-weight: 650 !important;
+    padding: 0.65rem 0.95rem;
+}
+.stTabs [aria-selected="true"] {
+    color: var(--awp-primary) !important;
+}
+div[data-testid="stVerticalBlockBorderWrapper"],
+details[data-testid="stExpander"] {
+    border-color: var(--awp-border) !important;
+    border-radius: 14px !important;
+    background: #FFFFFF;
+}
+[data-testid="stAlert"] {
+    border-radius: 12px !important;
+}
+
+/* Tables and progress */
+[data-testid="stDataFrame"], [data-testid="stTable"] {
+    border: 1px solid var(--awp-border);
     border-radius: 12px;
-    border: 1px solid #e5e9f0;
+    overflow: hidden;
+    background: #FFFFFF;
+}
+.stProgress > div > div > div > div {
+    background: var(--awp-primary) !important;
+    border-radius: 99px;
+}
+hr {
+    border-color: var(--awp-border) !important;
+}
+
+/* Restrained motion */
+@keyframes awpFadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+main .block-container {
+    animation: awpFadeIn 220ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
 }
 </style>
 """, unsafe_allow_html=True)
@@ -114,42 +345,181 @@ def show_dashboard():
     finally:
         db.close()
 
-    st.title("Academic Workload Planner")
-    st.caption(f'Welcome back, {st.session_state.full_name}')
+    st.markdown(
+        f"""
+        <div style="
+            padding: 1.55rem 1.7rem;
+            border-radius: 22px;
+            background: linear-gradient(115deg, #1D4ED8 0%, #2563EB 55%, #60A5FA 100%);
+            color: white;
+            box-shadow: 0 14px 34px rgba(37, 99, 235, .18);
+            margin-bottom: 1.35rem;">
+            <div style="font-size: .82rem; opacity: .88; font-weight: 650;
+                        letter-spacing: .08em; text-transform: uppercase;">
+                Academic overview
+            </div>
+            <div style="font-size: 2rem; font-weight: 800; margin-top: .25rem;
+                        letter-spacing: -.04em;">
+                Welcome back, {st.session_state.full_name}
+            </div>
+            <div style="font-size: .98rem; opacity: .9; margin-top: .35rem;">
+                Stay organized, keep track of deadlines, and make steady progress.
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
+    st.markdown("### Your progress at a glance")
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Courses", data["total_courses"])
-    c2.metric("Total Tasks", data["total_tasks"])
-    c3.metric("Completed", data["completed_tasks"])
-    c4.metric("Overall Progress", f'{data["completion_percentage"]}%')
+    c1.metric("Total Courses", data["total_courses"], help="Courses in your planner")
+    c2.metric("Total Tasks", data["total_tasks"], help="Tasks across all courses")
+    c3.metric("Completed", data["completed_tasks"], help="Tasks marked completed")
+    c4.metric("Completion Rate", f'{data["completion_percentage"]:.1f}%')
 
-    st.divider()
-    left, right = st.columns(2)
+    st.markdown("---")
+    left, right = st.columns([1.15, 1], gap="large")
 
     with left:
-        st.subheader("Task Status")
-        st.metric("Pending Tasks", data["pending_tasks"])
-        st.metric("In Progress", data["in_progress_tasks"])
+        st.markdown("### Course progress")
+        course_progress = data["course_progress"]
+        if course_progress:
+            course_data = sorted(
+                course_progress,
+                key=lambda item: item["completion_percentage"],
+                reverse=True,
+            )
+            fig_courses = px.bar(
+                course_data,
+                x="completion_percentage",
+                y="course_code",
+                orientation="h",
+                text="completion_percentage",
+                color="completion_percentage",
+                color_continuous_scale=["#BFDBFE", "#60A5FA", "#1D4ED8"],
+                hover_data=["course_name", "completed_tasks", "total_tasks"],
+            )
+            fig_courses.update_traces(
+                texttemplate="%{text:.0f}%",
+                textposition="outside",
+                cliponaxis=False,
+                marker_line_width=0,
+            )
+            fig_courses.update_layout(
+                height=max(280, 65 * len(course_data)),
+                margin=dict(l=5, r=45, t=15, b=15),
+                xaxis=dict(
+                    title="Completion",
+                    range=[0, 112],
+                    ticksuffix="%",
+                    showgrid=True,
+                    gridcolor="#E8EEF7",
+                    zeroline=False,
+                ),
+                yaxis=dict(title="", autorange="reversed", showgrid=False),
+                coloraxis_showscale=False,
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                font=dict(family="Arial", color="#334155", size=12),
+            )
+            st.plotly_chart(
+                fig_courses,
+                width="stretch",
+                config={"displayModeBar": False, "responsive": True},
+            )
+        else:
+            st.info("Add your first course to see course progress here.")
 
     with right:
-        st.subheader("Active Task Priorities")
-        for priority, count in data["priority_distribution"].items():
-            st.write(f"**{priority}:** {count}")
+        st.markdown("### Task status")
+        status_labels = ["Completed", "Pending", "In Progress"]
+        status_values = [
+            data["completed_tasks"],
+            data["pending_tasks"],
+            data["in_progress_tasks"],
+        ]
+        fig_status = go.Figure(
+            data=[
+                go.Pie(
+                    labels=status_labels,
+                    values=status_values,
+                    hole=0.68,
+                    sort=False,
+                    marker=dict(
+                        colors=["#2563EB", "#CBD5E1", "#60A5FA"],
+                        line=dict(color="#FFFFFF", width=4),
+                    ),
+                    textinfo="percent",
+                    hovertemplate="%{label}: %{value}<extra></extra>",
+                )
+            ]
+        )
+        fig_status.update_layout(
+            height=300,
+            margin=dict(l=10, r=10, t=15, b=10),
+            showlegend=True,
+            legend=dict(orientation="h", y=-0.08, x=0.5, xanchor="center"),
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor="rgba(0,0,0,0)",
+            font=dict(family="Arial", color="#334155", size=12),
+            annotations=[
+                dict(
+                    text=f"<b>{data['completion_percentage']:.0f}%</b>",
+                    x=0.5,
+                    y=0.5,
+                    showarrow=False,
+                    font=dict(size=25, color="#172554"),
+                )
+            ],
+        )
+        st.plotly_chart(
+            fig_status,
+            width="stretch",
+            config={"displayModeBar": False, "responsive": True},
+        )
+        st.caption(
+            f'{data["pending_tasks"]} pending · '
+            f'{data["in_progress_tasks"]} in progress · '
+            f'{data["completed_tasks"]} completed'
+        )
 
-    st.divider()
-    st.subheader("Course Progress")
+    st.markdown("---")
+    deadline_col, priority_col = st.columns([1.2, 0.8], gap="large")
 
-    if data["course_progress"]:
-        st.dataframe(data["course_progress"], use_container_width=True)
-    else:
-        st.info("No courses added yet.")
+    with deadline_col:
+        st.markdown("### Upcoming deadlines")
+        if data["upcoming_deadlines"]:
+            st.dataframe(
+                data["upcoming_deadlines"],
+                width="stretch",
+                hide_index=True,
+            )
+        else:
+            st.success("No upcoming deadlines. You are all caught up!")
 
-    st.subheader("Upcoming Deadlines")
+    with priority_col:
+        st.markdown("### Active task priorities")
+        priorities = data["priority_distribution"]
+        for label, color in [
+            ("High", "#DC2626"),
+            ("Medium", "#D97706"),
+            ("Low", "#16A34A"),
+        ]:
+            count = priorities.get(label, 0)
+            st.markdown(
+                f"""
+                <div style="display:flex; align-items:center; justify-content:space-between;
+                            background:#FFFFFF; border:1px solid #E5ECF6;
+                            border-radius:12px; padding:.8rem 1rem; margin-bottom:.55rem;">
+                    <span style="font-weight:650; color:#334155;">
+                        <span style="color:{color};">●</span>&nbsp; {label}
+                    </span>
+                    <span style="font-weight:800; color:#172554;">{count}</span>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
-    if data["upcoming_deadlines"]:
-        st.dataframe(data["upcoming_deadlines"], use_container_width=True)
-    else:
-        st.success("No upcoming deadlines.")
 
 
 def show_courses():
@@ -227,7 +597,7 @@ def show_courses():
                 }
                 for c in courses
             ]
-            st.dataframe(rows, use_container_width=True, hide_index=True)
+            st.dataframe(rows, width="stretch", hide_index=True)
         else:
             st.info("No courses available. Add your first course.")
 
@@ -411,7 +781,7 @@ def show_tasks():
                 )
 
                 submitted = st.form_submit_button(
-                    "Save Task", use_container_width=True
+                    "Save Task", width="stretch"
                 )
 
                 if submitted:
@@ -466,7 +836,7 @@ def show_tasks():
                 }
                 for t in tasks
             ]
-            st.dataframe(rows, use_container_width=True, hide_index=True)
+            st.dataframe(rows, width="stretch", hide_index=True)
         else:
             st.info("No tasks available. Add your first task.")
 
@@ -535,7 +905,7 @@ def show_tasks():
                 )
 
                 submitted = st.form_submit_button(
-                    "Update Task", use_container_width=True
+                    "Update Task", width="stretch"
                 )
 
                 if submitted:
@@ -642,7 +1012,7 @@ def show_study_schedule():
     if st.button(
         "Generate Study Schedule",
         type="primary",
-        use_container_width=True
+        width="stretch"
     ):
         db = SessionLocal()
 
@@ -724,7 +1094,7 @@ def show_study_schedule():
     if result["schedule"]:
         st.dataframe(
             result["schedule"],
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
     else:
@@ -741,7 +1111,7 @@ def show_study_schedule():
         )
         st.dataframe(
             result["unscheduled"],
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
     else:
@@ -755,7 +1125,7 @@ def show_study_schedule():
         )
         st.dataframe(
             result["blocked_tasks"],
-            use_container_width=True,
+            width="stretch",
             hide_index=True
         )
     else:
@@ -826,7 +1196,7 @@ def show_workload_analysis():
         if daily_analysis:
             st.dataframe(
                 daily_analysis,
-                use_container_width=True,
+                width="stretch",
                 hide_index=True
             )
         else:
@@ -888,7 +1258,7 @@ def show_workload_analysis():
 
             st.dataframe(
                 upcoming_data,
-                use_container_width=True,
+                width="stretch",
                 hide_index=True
             )
         else:
@@ -998,7 +1368,7 @@ def show_analytics():
 
             st.plotly_chart(
                 fig_completion,
-                use_container_width=True,
+                width="stretch",
                 config={"displayModeBar": False, "responsive": True}
             )
 
@@ -1107,14 +1477,14 @@ def show_analytics():
 
             st.plotly_chart(
                 fig_courses,
-                use_container_width=True,
+                width="stretch",
                 config={"displayModeBar": False, "responsive": True}
             )
 
             with st.expander("View detailed course statistics"):
                 st.dataframe(
                     courses,
-                    use_container_width=True,
+                    width="stretch",
                     hide_index=True
                 )
         else:
@@ -1174,7 +1544,7 @@ def show_analytics():
 
             st.plotly_chart(
                 fig_priority,
-                use_container_width=True,
+                width="stretch",
                 config={"displayModeBar": False, "responsive": True}
             )
 
@@ -1209,7 +1579,7 @@ def show_analytics():
 
             st.dataframe(
                 deadline_data,
-                use_container_width=True,
+                width="stretch",
                 hide_index=True
             )
         else:
@@ -1227,25 +1597,64 @@ def main():
     if not authenticate():
         return
 
-    st.sidebar.title("Academic Planner")
-    st.sidebar.write(f'Logged in: **{st.session_state.full_name}**')
+    with st.sidebar:
+        st.markdown(
+            """
+            <div style="display:flex; align-items:center; gap:11px; padding:.2rem 0 1.2rem;">
+                <div style="width:42px; height:42px; border-radius:13px;
+                            background:linear-gradient(135deg,#1D4ED8,#60A5FA);
+                            display:flex; align-items:center; justify-content:center;
+                            color:white; font-size:22px; font-weight:800;
+                            box-shadow:0 7px 16px rgba(37,99,235,.20);">A</div>
+                <div>
+                    <div style="font-weight:800; color:#172554; font-size:1.02rem;">
+                        Academic Planner
+                    </div>
+                    <div style="font-size:.72rem; color:#64748B;">
+                        Study smarter, stay ahead
+                    </div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            f'<div style="padding:.7rem .8rem; background:#F3F7FF; '
+            f'border:1px solid #E5ECF6; border-radius:12px; margin-bottom:1rem;">'
+            f'<div style="font-size:.72rem; color:#64748B;">SIGNED IN AS</div>'
+            f'<div style="font-weight:700; color:#172554;">'
+            f'{st.session_state.full_name}</div></div>',
+            unsafe_allow_html=True,
+        )
 
-    page = st.sidebar.radio(
-        "Navigation",
-        [
-            "Dashboard",
-            "Courses",
-            "Tasks",
-            "Study Schedule",
-            "Workload Analysis",
-            "Analytics",
-        ]
-    )
+        page = st.radio(
+            "WORKSPACE",
+            [
+                "Dashboard",
+                "Courses",
+                "Tasks",
+                "Study Schedule",
+                "Workload Analysis",
+                "Analytics",
+            ],
+            format_func=lambda item: {
+                "Dashboard": "🏠  Dashboard",
+                "Courses": "📚  Courses",
+                "Tasks": "✓  Tasks",
+                "Study Schedule": "🗓️  Study Schedule",
+                "Workload Analysis": "📊  Workload Analysis",
+                "Analytics": "📈  Analytics",
+            }.get(item, item),
+            label_visibility="visible",
+        )
 
-    if st.sidebar.button("Logout", use_container_width=True):
-        for key in ["user_id", "full_name", "access_token"]:
-            st.session_state.pop(key, None)
-        st.rerun()
+        st.markdown("---")
+        if st.button("↪  Log out", width="stretch"):
+            for key in ["user_id", "full_name", "access_token"]:
+                st.session_state.pop(key, None)
+            st.rerun()
+
+        st.caption("Academic Workload Planner · Local workspace")
 
     if page == "Dashboard":
         show_dashboard()
