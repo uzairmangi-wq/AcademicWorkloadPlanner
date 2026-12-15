@@ -1,4 +1,5 @@
 ﻿import uuid
+from datetime import datetime, timedelta, timezone
 import pytest
 
 from app.models.user import User
@@ -9,6 +10,8 @@ from app.services.course_service import (
     update_course,
     delete_course
 )
+
+from app.services.task_service import create_task
 from app.core.security import hash_password
 
 
@@ -96,3 +99,31 @@ def test_invalid_credit_hours(course_context):
             session, user_id, "CSC307",
             "Networks", 10, "Semester 5"
         )
+
+
+def test_delete_course_with_tasks_is_blocked(course_context):
+    session, user_id = course_context
+
+    course = create_course(
+        session, user_id, "CSC308",
+        "Data Structures", 3, "Semester 5"
+    )
+
+    task = create_task(
+        session,
+        user_id,
+        course.id,
+        "Data Structures Assignment",
+        "Assignment",
+        datetime.now(timezone.utc) + timedelta(days=3),
+        2
+    )
+
+    with pytest.raises(ValueError, match="1 associated task"):
+        delete_course(session, user_id, course.id)
+
+    # Course and task must both remain in the database.
+    assert get_course(session, user_id, course.id) is not None
+
+    from app.services.task_service import get_task
+    assert get_task(session, user_id, task.id) is not None

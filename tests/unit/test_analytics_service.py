@@ -58,6 +58,7 @@ def setup_data(db):
             task_type="Assignment",
             priority="High",
             status="Completed",
+            completed_at=now,
             due_date=now + timedelta(days=2),
             estimated_hours=2,
         ),
@@ -140,3 +141,26 @@ def test_empty_analytics(db):
     assert result["total_tasks"] == 0
     assert result["completed_tasks"] == 0
     assert result["course_progress"] == []
+
+
+def test_weekly_completed_uses_completion_timestamp(db, setup_data):
+    now = datetime.now(timezone.utc)
+    result = get_progress_analytics(
+        db,
+        setup_data.user.id,
+        current_time=now
+    )
+    assert result["weekly_completed_tasks"] == 1
+
+
+def test_completed_task_without_timestamp_is_not_counted(db, setup_data):
+    task = setup_data.tasks[0]
+    task.completed_at = None
+    db.commit()
+
+    result = get_progress_analytics(
+        db,
+        setup_data.user.id,
+        current_time=datetime.now(timezone.utc)
+    )
+    assert result["weekly_completed_tasks"] == 0

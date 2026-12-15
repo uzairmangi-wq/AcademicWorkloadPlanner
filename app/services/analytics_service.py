@@ -1,10 +1,16 @@
-﻿from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select, func
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.course import Course
 from app.models.task import Task
+
+
+def _as_utc(value):
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
 
 
 def get_progress_analytics(
@@ -14,6 +20,7 @@ def get_progress_analytics(
 ):
     if current_time is None:
         current_time = datetime.now(timezone.utc)
+    current_time = _as_utc(current_time)
 
     courses = db.scalars(
         select(Course)
@@ -30,9 +37,9 @@ def get_progress_analytics(
     total_courses = len(courses)
     total_tasks = len(tasks)
 
-    completed = sum(t.status == "Completed" for t in tasks)
-    pending = sum(t.status == "Pending" for t in tasks)
-    in_progress = sum(t.status == "In Progress" for t in tasks)
+    completed = sum(task.status == "Completed" for task in tasks)
+    pending = sum(task.status == "Pending" for task in tasks)
+    in_progress = sum(task.status == "In Progress" for task in tasks)
 
     completion_percentage = (
         round((completed / total_tasks) * 100, 2)
@@ -40,24 +47,20 @@ def get_progress_analytics(
     )
 
     course_progress = []
-
     for course in courses:
         course_tasks = [
             task for task in tasks
             if task.course_id == course.id
         ]
-
         course_total = len(course_tasks)
         course_completed = sum(
             task.status == "Completed"
             for task in course_tasks
         )
-
         percentage = (
             round((course_completed / course_total) * 100, 2)
             if course_total else 0
         )
-
         course_progress.append({
             "course_id": course.id,
             "course_code": course.course_code,
@@ -72,17 +75,12 @@ def get_progress_analytics(
             task.priority == priority and task.status != "Completed"
             for task in tasks
         )
-        for priority in ["Low", "Medium", "High"]
+        for priority in ["Critical", "High", "Medium", "Low"]
     }
 
     upcoming_deadlines = []
-
     for task in tasks:
-        due = task.due_date
-
-        if due.tzinfo is None:
-            due = due.replace(tzinfo=timezone.utc)
-
+        due = _as_utc(task.due_date)
         if due >= current_time and task.status != "Completed":
             upcoming_deadlines.append({
                 "task_id": task.id,
@@ -96,14 +94,11 @@ def get_progress_analytics(
     upcoming_deadlines.sort(key=lambda item: item["due_date"])
 
     week_start = current_time - timedelta(days=7)
-
     weekly_completed = sum(
         task.status == "Completed"
-        and (
-            task.created_at.replace(tzinfo=timezone.utc)
-            if task.created_at.tzinfo is None
-            else task.created_at
-        ) >= week_start
+        and task.completed_at is not None
+        and _as_utc(task.completed_at) >= week_start
+        and _as_utc(task.completed_at) <= current_time
         for task in tasks
     )
 

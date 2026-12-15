@@ -12,3 +12,11 @@ htmlcov/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Local timestamped source backups
+*.before_*
+*.backup
+
+# Local document backups and intermediate outputs
+docs/_backup_before_sync/
+docs/updated/

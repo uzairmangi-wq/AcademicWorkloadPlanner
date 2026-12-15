@@ -6,6 +6,7 @@ import pytest
 from app.models.user import User
 from app.models.course import Course
 from app.models.task import Task
+from app.models.task_dependency import TaskDependency
 from app.core.security import hash_password
 
 from app.services.task_service import (
@@ -142,3 +143,80 @@ def test_invalid_estimated_hours(task_context):
             datetime.now(timezone.utc) + timedelta(days=2),
             0
         )
+
+
+def test_completion_timestamp_lifecycle(task_context):
+    session, user_id, course_id = task_context
+    task = create_task(
+        session, user_id, course_id,
+        "Completion Test", "Assignment",
+        datetime.now(timezone.utc) + timedelta(days=2),
+        2
+    )
+    assert task.completed_at is None
+
+    completed = update_task(
+        session, user_id, task.id,
+        status="Completed"
+    )
+    first_completed_at = completed.completed_at
+    assert first_completed_at is not None
+
+    # Editing another field must not reset the original completion time.
+    edited = update_task(
+        session, user_id, task.id,
+        title="Completion Test Updated"
+    )
+    assert edited.completed_at == first_completed_at
+
+    reopened = update_task(
+        session, user_id, task.id,
+        status="In Progress"
+    )
+    assert reopened.completed_at is None
+
+
+def test_create_task_already_completed_sets_timestamp(task_context):
+    session, user_id, course_id = task_context
+    task = create_task(
+        session, user_id, course_id,
+        "Already Completed", "Assignment",
+        datetime.now(timezone.utc) + timedelta(days=2),
+        2,
+        status="Completed"
+    )
+    assert task.completed_at is not None
+
+
+def test_delete_task_with_dependencies_is_blocked(task_context):
+    session, user_id, course_id = task_context
+
+    task = create_task(
+        session, user_id, course_id,
+        "Main Project", "Project",
+        datetime.now(timezone.utc) + timedelta(days=5),
+        5
+    )
+
+    prerequisite = create_task(
+        session, user_id, course_id,
+        "Research Assignment", "Assignment",
+        datetime.now(timezone.utc) + timedelta(days=3),
+        2
+    )
+
+    dependency = TaskDependency(
+        task_id=task.id,
+        depends_on_task_id=prerequisite.id
+    )
+    session.add(dependency)
+    session.commit()
+
+    with pytest.raises(ValueError, match="linked to other tasks"):
+        delete_task(session, user_id, task.id)
+
+    with pytest.raises(ValueError, match="linked to other tasks"):
+        delete_task(session, user_id, prerequisite.id)
+
+    assert get_task(session, user_id, task.id) is not None
+    assert get_task(session, user_id, prerequisite.id) is not None

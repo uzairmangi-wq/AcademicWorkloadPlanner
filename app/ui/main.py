@@ -16,6 +16,7 @@ from app.services.task_service import (
 
 from app.core.database import SessionLocal, init_db
 from app.auth.service import register_user, login_user, AuthenticationError
+from app.auth.session import get_current_user
 from app.services.analytics_service import get_progress_analytics
 from app.services.course_service import (
     create_course,
@@ -283,8 +284,25 @@ main .block-container {
 def authenticate():
     init_db()
 
-    if "user_id" in st.session_state:
-        return True
+    # Validate the saved JWT on every Streamlit rerun.
+    if "user_id" in st.session_state or "access_token" in st.session_state:
+        token = st.session_state.get("access_token")
+        db = SessionLocal()
+
+        try:
+            current_user = get_current_user(db, token) if token else None
+
+            if current_user and current_user.id == st.session_state.get("user_id"):
+                st.session_state.full_name = current_user.full_name
+                return True
+
+            for key in ["user_id", "full_name", "access_token"]:
+                st.session_state.pop(key, None)
+
+            st.warning("Your session has expired. Please log in again.")
+
+        finally:
+            db.close()
 
     st.title("Academic Workload Planner")
     st.caption("Your personal academic planning workspace")
@@ -501,6 +519,7 @@ def show_dashboard():
         st.markdown("### Active task priorities")
         priorities = data["priority_distribution"]
         for label, color in [
+            ("Critical", "#7F1D1D"),
             ("High", "#DC2626"),
             ("Medium", "#D97706"),
             ("Low", "#16A34A"),
@@ -682,8 +701,8 @@ def show_courses():
             )
 
             st.warning(
-                "Deleting a course that has associated tasks may be blocked "
-                "by database relationships."
+                "Courses with associated tasks cannot be deleted. "
+                "Your task records will be protected."
             )
 
             confirm = st.checkbox("I confirm that I want to delete this course.")
@@ -704,11 +723,15 @@ def show_courses():
                             st.rerun()
                         else:
                             st.error("Course not found.")
-                    except Exception as error:
+                    except ValueError as error:
+                        db.rollback()
+                        st.error(str(error))
+                    except Exception:
                         db.rollback()
                         st.error(
-                            "Course could not be deleted. It may have "
-                            "associated tasks. Details: " + str(error)
+                            "Course could not be deleted due to a database "
+                            "error. Your existing records have not been "
+                            "intentionally removed."
                         )
                     finally:
                         db.close()
@@ -1500,8 +1523,9 @@ def show_analytics():
         priority_col, priority_details = st.columns([1.5, 1])
 
         with priority_col:
-            priority_labels = ["High", "Medium", "Low"]
+            priority_labels = ["Critical", "High", "Medium", "Low"]
             priority_values = [
+                priority.get("Critical", 0),
                 priority.get("High", 0),
                 priority.get("Medium", 0),
                 priority.get("Low", 0)
@@ -1515,7 +1539,7 @@ def show_analytics():
                         hole=0.65,
                         sort=False,
                         marker=dict(
-                            colors=["#DC2626", "#F59E0B", "#16A34A"],
+                            colors=["#7F1D1D", "#DC2626", "#F59E0B", "#16A34A"],
                             line=dict(color="#FFFFFF", width=4)
                         ),
                         textinfo="label+percent",

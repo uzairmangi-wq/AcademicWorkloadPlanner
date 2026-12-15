@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from dotenv import load_dotenv
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text, DateTime
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 load_dotenv()
@@ -38,6 +38,26 @@ class Base(DeclarativeBase):
 
 def init_db():
     import app.models
+
     Base.metadata.create_all(bind=engine)
+
+    # create_all does not add columns to existing tables.
+    # Add completed_at safely without deleting existing task records.
+    inspector = inspect(engine)
+    if "tasks" in inspector.get_table_names():
+        columns = {
+            column["name"]
+            for column in inspector.get_columns("tasks")
+        }
+
+        if "completed_at" not in columns:
+            column_type = DateTime().compile(dialect=engine.dialect)
+            with engine.begin() as connection:
+                connection.execute(
+                    text(
+                        f"ALTER TABLE tasks "
+                        f"ADD COLUMN completed_at {column_type}"
+                    )
+                )
 
     return list(Base.metadata.tables.keys())

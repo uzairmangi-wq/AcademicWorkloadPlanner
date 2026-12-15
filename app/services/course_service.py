@@ -1,7 +1,8 @@
-﻿from sqlalchemy import select
+﻿from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
 from app.models.course import Course
+from app.models.task import Task
 
 
 def create_course(
@@ -171,6 +172,18 @@ def delete_course(
 
     if not course:
         return False
+
+    task_count = db.scalar(
+        select(func.count())
+        .select_from(Task)
+        .where(Task.course_id == course_id)
+    ) or 0
+
+    if task_count:
+        raise ValueError(
+            f"Cannot delete this course because it has {task_count} "
+            "associated task(s). Remove or reassign those tasks first."
+        )
 
     db.delete(course)
     db.commit()

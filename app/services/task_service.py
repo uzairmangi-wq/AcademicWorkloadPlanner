@@ -1,4 +1,4 @@
-﻿from datetime import datetime
+﻿from datetime import datetime, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -8,7 +8,7 @@ from app.models.course import Course
 
 
 TASK_TYPES = {"Assignment", "Quiz", "Exam", "Project", "Other"}
-PRIORITIES = {"Low", "Medium", "High"}
+PRIORITIES = {"Low", "Medium", "High", "Critical"}
 STATUSES = {"Pending", "In Progress", "Completed"}
 
 
@@ -86,7 +86,12 @@ def create_task(
         priority=priority,
         status=status,
         due_date=due_date,
-        estimated_hours=estimated_hours
+        estimated_hours=estimated_hours,
+        completed_at=(
+            datetime.now(timezone.utc)
+            if status == "Completed"
+            else None
+        )
     )
 
     db.add(task)
@@ -173,8 +178,16 @@ def update_task(
         if description is not None and not isinstance(description, str):
             raise ValueError("Description must be text.")
 
+    previous_status = task.status
+    next_status = updates.get("status", previous_status)
+
     for field, value in updates.items():
         setattr(task, field, value)
+
+    if next_status == "Completed" and previous_status != "Completed":
+        task.completed_at = datetime.now(timezone.utc)
+    elif next_status != "Completed" and previous_status == "Completed":
+        task.completed_at = None
 
     db.commit()
     db.refresh(task)
@@ -188,10 +201,25 @@ def delete_task(
     task_id: int
 ) -> bool:
 
+    from app.models.task_dependency import TaskDependency
+
     task = get_task(db, user_id, task_id)
 
     if not task:
         return False
+
+    dependency = db.scalar(
+        select(TaskDependency.id).where(
+            (TaskDependency.task_id == task_id) |
+            (TaskDependency.depends_on_task_id == task_id)
+        ).limit(1)
+    )
+
+    if dependency is not None:
+        raise ValueError(
+            "Cannot delete this task because it is linked to other "
+            "tasks through dependencies. Remove its dependencies first."
+        )
 
     db.delete(task)
     db.commit()
